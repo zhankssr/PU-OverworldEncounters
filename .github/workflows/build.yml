@@ -28,8 +28,8 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist/luma/plugins/00040000001B5100
-          cp plugin/build/OverworldEncounters.3gx dist/luma/plugins/00040000001B5100/
+          mkdir -p dist/luma/plugins/00040000001B5000
+          cp plugin/build/OverworldEncounters.3gx dist/luma/plugins/00040000001B5000/
           cp README.md CHANGELOG.md dist/
           cd dist && zip -r ../OverworldEncounters.zip .
 
