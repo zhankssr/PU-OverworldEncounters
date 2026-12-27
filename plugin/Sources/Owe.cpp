@@ -978,9 +978,21 @@ static void Watcher(void *) {   // plugin thread: (re)hook FieldRo whenever it i
 
 bool Owe::Init(u64 tid, u16 ver) {
     u32 low = (u32)tid;
-    if (low != 0x001B5100) return false;   // Ultra Moon only (Ultra Sun code.bin not verified yet)
-    if (ver == 2080 || ver == 2) O = &kUSUM_1_2;   // GetVersion() reports 2 for the 1.2 update under Azahar
-    else return false;     // v1.0 table not wired yet (offsets documented in RE_NOTES.md)
+    if (low != 0x001B5000) return false;   // Ultra Sun
+    // The reported version number is not reliable, so check the code itself (US 1.2).
+    static const u32 sig[][2] = {
+        {0x00279FC0, 0xE1A00000},
+        {0x00320C4C, 0xE92D41F0},
+        {0x003239F4, 0xE92D4070},
+        {0x0034DFCC, 0xE92D41F0},
+        {0x003A8580, 0xE92D5FF0},
+        {0x003BF62C, 0xE92D43F0},
+        {0x0042B430, 0xE5900004},
+        {0x0044BC14, 0xE5901000},
+    };
+    for (const auto &e : sig)
+        if (*(const volatile u32 *)e[0] != e[1]) { Log("code mismatch at %08lX (ver=%u)", e[0], ver); return false; }
+    O = &kUS_1_2;
     g_rng ^= (u32)svcGetSystemTick();
     g_hkSetupMons.InitializeForMitm(O->PokeSet_SetupMons, (u32)SetupMonsHook);
     g_hkSpec.InitializeForMitm(O->InitialSpec_Normalize, (u32)SpecHook);
