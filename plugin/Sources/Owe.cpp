@@ -667,6 +667,13 @@ static Rolled g_battleMon{};
 static int    g_battleTable = -1;
 static u32    g_battleFrame = 0;
 
+// Touched Pokemon: two little hops and a cry while the others stay, then the battle.
+static int    g_hopIdx = -1;
+static u32    g_hopStart = 0;
+static float  g_hopBaseY = 0;
+static const u32   kHopFrames = 24;
+static const float kHopHeight = 40.0f;
+
 // ------------------------------------------------------------------------------------------
 // Per-frame update (runs inside the field's per-frame event check)
 // ------------------------------------------------------------------------------------------
@@ -715,7 +722,25 @@ static void Update(void *evCheck) {
         }
         return;
     }
-    if (!g_cfg.enabled) { for (auto &s : g_spawns) Despawn(s); return; }
+    if (!g_cfg.enabled) { g_hopIdx = -1; for (auto &s : g_spawns) Despawn(s); return; }
+
+    if (g_hopIdx >= 0) {
+        Spawn &h = g_spawns[g_hopIdx];
+        if (h.state == SpawnState::Free || h.state == SpawnState::Dying) {
+            g_hopIdx = -1;              // the field was rebuilt or the model released
+        } else {
+            u32 t = g_frame - g_hopStart;
+            if (t < kHopFrames) {
+                h.y = g_hopBaseY + kHopHeight * fabsf(sinf(3.14159f * (float)t / 12.0f));
+                ApplyTransform(h, 1.0f);
+                return;
+            }
+            g_hopIdx = -1;
+            g_battleMon = h.mon; g_battleTable = h.table; g_battleFrame = g_frame; g_battlePending = true;
+            for (auto &o : g_spawns) Despawn(o);
+            return;
+        }
+    }
 
     void *player = *(void **)((u32)evCheck + 0x14);
     if (!player) return;
@@ -834,9 +859,9 @@ static void Update(void *evCheck) {
         bool autoB = g_cfg.debugAutoBattle && s.state == SpawnState::Idle && s.timer > 20 && (anyLoading || s.timer > 150);
         float touch = g_cfg.touchDist * fmaxf(1.0f, g_cfg.modelScale * s.sizeScale);   // bigger model, bigger reach
         if (autoB || ((s.state == SpawnState::Idle || s.state == SpawnState::Appear) && d2 < touch * touch)) {
-            g_battleMon = s.mon; g_battleTable = s.table; g_battleFrame = g_frame; g_battlePending = true;
-            Log("touched #%d%s", s.mon.species, anyLoading ? " (another one is still loading)" : "");
-            for (auto &o : g_spawns) Despawn(o);
+            g_hopIdx = i; g_hopStart = g_frame; g_hopBaseY = s.y;
+            if (g_cfg.cries) PlayCry(s, 0.0f);
+            Log("touched #%d%s", s.mon.species, anyLoading ? "  (another one is still loading)" : "");
             return;
         }
     }
